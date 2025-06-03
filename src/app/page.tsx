@@ -23,6 +23,7 @@ export default function Home() {
   const [activeForm, setActiveForm] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isGeneratingNotice, setIsGeneratingNotice] = useState(false);
+  const [relatedQuestions, setRelatedQuestions] = useState<string[]>([]);
 
   const handleSend = async (message: string) => {
     // Add user message
@@ -33,6 +34,7 @@ export default function Home() {
     }]);
 
     setIsLoading(true);
+    setRelatedQuestions([]);
 
     try {
       const response = await fetch('/api/chat', {
@@ -40,7 +42,10 @@ export default function Home() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ message })
+        body: JSON.stringify({ 
+          message,
+          conversationId: 'user-session-id' // In a real app, generate or get from cookies/session
+        })
       });
 
       if (!response.ok) {
@@ -56,11 +61,22 @@ export default function Home() {
         timestamp: new Date()
       }]);
 
-      // Show appropriate form based on query
-      if (message.toLowerCase().includes('cheque') && message.toLowerCase().includes('bounce')) {
+      // Store related questions if available
+      if (data.relatedQuestions && data.relatedQuestions.length > 0) {
+        setRelatedQuestions(data.relatedQuestions);
+      }
+
+      // Show appropriate form based on identified categories
+      if (data.identifiedCategories && data.identifiedCategories.includes('cheque_bounce')) {
         setActiveForm('cheque_bounce');
-      } else if (message.toLowerCase().includes('salary') && message.toLowerCase().includes('recovery')) {
+      } else if (data.identifiedCategories && data.identifiedCategories.includes('salary_recovery')) {
         setActiveForm('salary_recovery');
+      } else if (data.identifiedCategories && data.identifiedCategories.includes('tenant_eviction')) {
+        setActiveForm('tenant_eviction');
+      } else if (data.identifiedCategories && data.identifiedCategories.includes('consumer_dispute')) {
+        setActiveForm('consumer_dispute');
+      } else if (data.identifiedCategories && data.identifiedCategories.includes('property_dispute')) {
+        setActiveForm('property_dispute');
       }
     } catch (error) {
       console.error('Error:', error);
@@ -140,6 +156,7 @@ Need anything else? Feel free to:
             <h1 className="text-xl font-semibold text-gray-800">Notice Generation Bot</h1>
           </div>
           <nav className="flex items-center space-x-4">
+            <a href="/notice" className="text-blue-600 hover:text-blue-800 font-medium">Create Notice</a>
             <a href="#" className="text-gray-600 hover:text-gray-900">About</a>
             <a href="#" className="text-gray-600 hover:text-gray-900">Contact</a>
           </nav>
@@ -166,6 +183,24 @@ Need anything else? Feel free to:
                 <div className="w-2 h-2 bg-gray-500 rounded-full animate-bounce" />
                 <div className="w-2 h-2 bg-gray-500 rounded-full animate-bounce delay-100" />
                 <div className="w-2 h-2 bg-gray-500 rounded-full animate-bounce delay-200" />
+              </div>
+            )}
+            
+            {/* Related Questions */}
+            {relatedQuestions.length > 0 && !isLoading && (
+              <div className="mt-4 mb-4">
+                <p className="text-sm font-medium text-gray-700 mb-2">Related Questions:</p>
+                <div className="flex flex-col space-y-2">
+                  {relatedQuestions.map((question, index) => (
+                    <button
+                      key={index}
+                      onClick={() => handleQuestionClick(question)}
+                      className="text-left px-4 py-2 bg-gray-50 hover:bg-gray-100 rounded-lg text-gray-700 text-sm transition-colors"
+                    >
+                      {question}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
           </div>

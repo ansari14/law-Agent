@@ -10,11 +10,16 @@
   },
   "dependencies": {
     "date-fns": "^3.0.6",
+    "html2canvas": "^1.4.1",
+    "html2pdf.js": "^0.10.3",
+    "jspdf": "^3.0.1",
     "lucide-react": "^0.303.0",
     "next": "14.0.4",
     "react": "18.2.0",
     "react-dom": "18.2.0",
-    "react-hook-form": "7.49.2"
+    "react-hook-form": "7.49.2",
+    "react-pdf": "^9.2.1",
+    "react-qr-code": "^2.0.15"
   },
   "devDependencies": {
     "@types/node": "20.10.6",
