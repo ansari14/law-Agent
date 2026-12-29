@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-const API_KEY = process.env.GOOGLE_API_KEY || "AIzaSyDv6A4c5q_ueF-ur50uP9FUJdeJin8C_Vk";
+const API_KEY = process.env.GOOGLE_API_KEY;
 const API_URL = "https://generativelanguage.googleapis.com/v1/models/gemini-2.0-flash:generateContent";
 
 // Maximum number of retries for rate-limited requests
