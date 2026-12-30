@@ -163,6 +163,19 @@ export default function DynamicLegalForm({ noticeType, onSubmit, isSubmitting = 
 
     // Save form data for notice generation
     setNoticeData(data);
+
+    // Save to database
+    try {
+      const res = await fetch('/api/notices', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ noticeType, data }),
+      });
+      if (!res.ok) throw new Error('Save failed: ' + res.status);
+      console.log('Saved to DB:', await res.json());
+    } catch (err) {
+      console.error('DB save error:', err);
+    }
     
     // Call the onSubmit prop (if needed for other functionality)
     await onSubmit(formData);

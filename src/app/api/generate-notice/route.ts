@@ -1,10 +1,33 @@
 import { NextResponse } from 'next/server';
 import fs from 'fs/promises';
 import path from 'path';
-import { exec } from 'child_process';
+import { execFile } from 'child_process';
 import { promisify } from 'util';
 
-const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
+
+// Stop xelatex if it takes longer than this
+const XELATEX_TIMEOUT_MS = 60_000;
+
+const LATEX_SPECIAL_CHARS: Record<string, string> = {
+  '\\': '\\textbackslash{}',
+  '~': '\\textasciitilde{}',
+  '^': '\\textasciicircum{}',
+  '&': '\\&',
+  '%': '\\%',
+  '$': '\\$',
+  '#': '\\#',
+  '_': '\\_',
+  '{': '\\{',
+  '}': '\\}',
+};
+
+// User input must not be read as LaTeX commands
+function escapeLatex(value: unknown): string {
+  return String(value ?? '')
+    .replace(/[\\~^&%$#_{}]/g, char => LATEX_SPECIAL_CHARS[char])
+    .replace(/\s*\r?\n\s*/g, ', ');
+}
 
 // LaTeX template for cheque bounce notice
 const CHEQUE_BOUNCE_TEMPLATE = `
@@ -13,7 +36,7 @@ const CHEQUE_BOUNCE_TEMPLATE = `
 \\usepackage{graphicx}
 \\usepackage{fancyhdr}
 \\usepackage{lastpage}
-\\usepackage{enumitem}
+\\usepackage[shortlabels]{enumitem}
 \\usepackage{fontspec}
 \\usepackage{xcolor}
 
@@ -94,7 +117,7 @@ const SALARY_RECOVERY_TEMPLATE = `
 \\usepackage{graphicx}
 \\usepackage{fancyhdr}
 \\usepackage{lastpage}
-\\usepackage{enumitem}
+\\usepackage[shortlabels]{enumitem}
 \\usepackage{fontspec}
 \\usepackage{xcolor}
 
@@ -177,7 +200,7 @@ async function generatePDF(template: string, data: any): Promise<Buffer> {
   // Replace placeholders in template
   let texContent = template;
   for (const [key, value] of Object.entries(data)) {
-    texContent = texContent.replace(new RegExp(`\\[${key}\\]`, 'g'), value as string);
+    texContent = texContent.replace(new RegExp(`\\[${key}\\]`, 'g'), () => escapeLatex(value));
   }
 
   // Write .tex file
@@ -185,8 +208,11 @@ async function generatePDF(template: string, data: any): Promise<Buffer> {
 
   try {
     // Run XeLaTeX twice to generate PDF with proper references
-    await execAsync(`xelatex -output-directory=${tempDir} ${texFile}`);
-    await execAsync(`xelatex -output-directory=${tempDir} ${texFile}`);
+    // nonstopmode: on an error, exit instead of waiting for keyboard input
+    const args = ['-interaction=nonstopmode', '-halt-on-error', path.basename(texFile)];
+    const options = { cwd: tempDir, timeout: XELATEX_TIMEOUT_MS };
+    await execFileAsync('xelatex', args, options);
+    await execFileAsync('xelatex', args, options);
 
     // Read generated PDF
     const pdfContent = await fs.readFile(pdfFile);
