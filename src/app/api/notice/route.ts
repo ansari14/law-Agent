@@ -19,7 +19,8 @@ export async function POST(request: NextRequest) {
     }
 
     // Validate category
-    if (!Object.values(NoticeCategory).includes(category)) {
+    const validCategories: NoticeCategory[] = ['CRIME', 'CORPORATE', 'BANKING', 'BUSINESS'];
+    if (!validCategories.includes(category)) {
       return NextResponse.json(
         { error: 'Invalid notice category' },
         { status: 400 }

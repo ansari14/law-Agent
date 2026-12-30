@@ -1,0 +1,53 @@
+Law Agent Project - Requirements
+=================================
+
+Project type:
+- Next.js 14 application
+- React 18
+- TypeScript
+- Node.js project (NOT a Python project)
+
+Runtime dependencies:
+date-fns==3.0.6
+html2canvas==1.4.1
+html2pdf.js==0.10.3
+jspdf==3.0.1
+lucide-react==0.303.0
+next==14.0.4
+react==18.2.0
+react-dom==18.2.0
+react-hook-form==7.49.2
+react-pdf==9.2.1
+react-qr-code==2.0.15
+
+Development dependencies:
+@types/node==20.10.6
+@types/react==18.2.46
+@types/react-dom==18.2.18
+autoprefixer==10.4.16
+eslint==8.56.0
+eslint-config-next==14.0.4
+postcss==8.4.32
+tailwindcss==3.4.0
+typescript==5.3.3
+
+Environment variables:
+Create a .env.local file in the project root and add:
+GOOGLE_API_KEY=your_gemini_api_key
+
+Important:
+- Do not commit .env or .env.local to GitHub.
+- Keep your API key private.
+- The project uses package.json and package-lock.json as the official npm dependency manifests.
+- This requirements.txt is a readable dependency reference; it is NOT a pip requirements file.
+
+Install and run:
+1. Install Node.js (LTS).
+2. Open a terminal in the project folder.
+3. Run: npm install
+4. Run: npm run dev
+5. Open: http://localhost:3000
+
+Production build:
+npm run build
+npm start

@@ -130,9 +130,9 @@ export default function DynamicLegalForm({ noticeType, onSubmit, isSubmitting = 
   const [formProgress, setFormProgress] = useState<{[key: string]: boolean}>({});
   const [noticeData, setNoticeData] = useState<any>(null);
   const [showNotice, setShowNotice] = useState(false);
-  
+
   const config = FORM_CONFIGS[noticeType];
-  
+
   const {
     register,
     handleSubmit,
@@ -143,10 +143,20 @@ export default function DynamicLegalForm({ noticeType, onSubmit, isSubmitting = 
 
   const formValues = watch();
 
+  // Only some notice types have a form so far; keep this after all hooks
+  if (!config) {
+    return (
+      <p className="text-gray-700">
+        A form for this notice type is not available yet. You can continue asking your question in the chat.
+      </p>
+    );
+  }
+
   const onSubmitForm = async (data: any) => {
     // Combine form data with files
     const formData = new FormData();
-    
+    formData.append('noticeType', noticeType);
+
     // Add form fields
     Object.entries(data).forEach(([key, value]) => {
       formData.append(key, value as string);
@@ -163,10 +173,24 @@ export default function DynamicLegalForm({ noticeType, onSubmit, isSubmitting = 
 
     // Save form data for notice generation
     setNoticeData(data);
-    
+
+    // Notice ko database mein save karo
+    const res = await fetch('/api/notices', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ noticeType, data }),
+    });
+
+    if (!res.ok) {
+      const errorText = await res.text();
+      console.error('Notice save failed:', res.status, errorText);
+      alert(`Notice save nahi hua (status ${res.status}). F12 Console dekho.`);
+      return;
+    }
+
     // Call the onSubmit prop (if needed for other functionality)
     await onSubmit(formData);
-    
+
     // Show the generated notice
     setShowNotice(true);
   };
@@ -177,7 +201,7 @@ export default function DynamicLegalForm({ noticeType, onSubmit, isSubmitting = 
         ...prev,
         [fieldName]: e.target.files
       }));
-      
+
       // Mark this field as complete in progress tracking
       updateProgress(fieldName, true);
     }
@@ -203,15 +227,15 @@ export default function DynamicLegalForm({ noticeType, onSubmit, isSubmitting = 
   const handleNext = async () => {
     const currentSectionFields = config.sections[activeStep].fields.map(field => field.name);
     const isValid = await trigger(currentSectionFields);
-    
+
     if (isValid) {
       setActiveStep(prev => Math.min(prev + 1, config.sections.length - 1));
-      
+
       // Auto-expand the next section
       if (!expandedSections.includes(activeStep + 1)) {
         setExpandedSections(prev => [...prev, activeStep + 1]);
       }
-      
+
       // Scroll to the next section
       setTimeout(() => {
         document.getElementById(`section-${activeStep + 1}`)?.scrollIntoView({ behavior: 'smooth' });
@@ -221,7 +245,7 @@ export default function DynamicLegalForm({ noticeType, onSubmit, isSubmitting = 
 
   const handlePrev = () => {
     setActiveStep(prev => Math.max(prev - 1, 0));
-    
+
     // Scroll to the previous section
     setTimeout(() => {
       document.getElementById(`section-${activeStep - 1}`)?.scrollIntoView({ behavior: 'smooth' });
@@ -230,10 +254,10 @@ export default function DynamicLegalForm({ noticeType, onSubmit, isSubmitting = 
 
   // Calculate progress percentage
   const calculateProgress = () => {
-    const totalRequiredFields = config.sections.flatMap(section => 
+    const totalRequiredFields = config.sections.flatMap(section =>
       section.fields.filter(field => field.required)
     ).length;
-    
+
     const completedFields = Object.values(formProgress).filter(Boolean).length;
     return Math.round((completedFields / totalRequiredFields) * 100);
   };
@@ -243,7 +267,7 @@ export default function DynamicLegalForm({ noticeType, onSubmit, isSubmitting = 
       {!showNotice ? (
         <div className="bg-white rounded-lg shadow-lg p-6">
           <h2 className="text-2xl font-semibold text-gray-800 mb-3">{config.title}</h2>
-          
+
           {/* Progress bar */}
           <div className="mb-8">
             <div className="flex justify-between mb-1 text-xs text-gray-600">
@@ -251,13 +275,13 @@ export default function DynamicLegalForm({ noticeType, onSubmit, isSubmitting = 
               <span>{calculateProgress()}%</span>
             </div>
             <div className="w-full bg-gray-200 rounded-full h-2.5">
-              <div 
-                className="bg-blue-600 h-2.5 rounded-full transition-all duration-300" 
+              <div
+                className="bg-blue-600 h-2.5 rounded-full transition-all duration-300"
                 style={{ width: `${calculateProgress()}%` }}
               ></div>
             </div>
           </div>
-          
+
           {/* Step indicator */}
           <div className="flex items-center mb-8 overflow-x-auto pb-2">
             {config.sections.map((section, index) => (
@@ -265,10 +289,10 @@ export default function DynamicLegalForm({ noticeType, onSubmit, isSubmitting = 
                 <button
                   onClick={() => setActiveStep(index)}
                   className={`flex items-center justify-center w-8 h-8 rounded-full font-medium text-sm transition-colors duration-200
-                  ${activeStep === index 
-                    ? 'bg-blue-600 text-white' 
+                  ${activeStep === index
+                    ? 'bg-blue-600 text-white'
                     : Object.keys(formValues).some(key => config.sections[index].fields.some(field => field.name === key && formValues[key]))
-                      ? 'bg-green-100 text-green-800 border border-green-500' 
+                      ? 'bg-green-100 text-green-800 border border-green-500'
                       : 'bg-gray-200 text-gray-600'}`}
                 >
                   {index + 1}
@@ -279,22 +303,22 @@ export default function DynamicLegalForm({ noticeType, onSubmit, isSubmitting = 
               </div>
             ))}
           </div>
-          
+
           <form onSubmit={handleSubmit(onSubmitForm)} className="space-y-6">
             {config.sections.map((section, sectionIndex) => (
-              <div 
-                key={sectionIndex} 
+              <div
+                key={sectionIndex}
                 id={`section-${sectionIndex}`}
                 className={`border rounded-lg transition-all duration-300 ${
                   expandedSections.includes(sectionIndex) ? 'border-blue-400' : 'border-gray-200'
                 }`}
               >
-                <button 
+                <button
                   type="button"
                   onClick={() => toggleSection(sectionIndex)}
                   className={`flex justify-between items-center w-full px-6 py-4 text-left ${
-                    expandedSections.includes(sectionIndex) 
-                      ? 'bg-blue-50 text-blue-800 rounded-t-lg' 
+                    expandedSections.includes(sectionIndex)
+                      ? 'bg-blue-50 text-blue-800 rounded-t-lg'
                       : 'bg-gray-50 rounded-lg'
                   }`}
                 >
@@ -304,37 +328,37 @@ export default function DynamicLegalForm({ noticeType, onSubmit, isSubmitting = 
                     }`}>{sectionIndex + 1}</span>
                     <h3 className="text-lg font-medium">{section.title}</h3>
                   </div>
-                  <svg 
+                  <svg
                     className={`w-5 h-5 transition-transform duration-200 ${
                       expandedSections.includes(sectionIndex) ? 'transform rotate-180' : ''
-                    }`} 
-                    fill="none" 
-                    stroke="currentColor" 
-                    viewBox="0 0 24 24" 
+                    }`}
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
                     xmlns="http://www.w3.org/2000/svg"
                   >
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path>
                   </svg>
                 </button>
-                
+
                 {expandedSections.includes(sectionIndex) && (
                   <div className="p-6 bg-white rounded-b-lg">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       {section.fields.map((field, fieldIndex) => (
-                        <div 
-                          key={fieldIndex} 
+                        <div
+                          key={fieldIndex}
                           className={`${field.type === 'textarea' ? 'md:col-span-2' : ''} transition-all duration-200`}
                         >
                           <label className="block text-sm font-medium text-gray-700 mb-1">
                             {field.label}
                             {field.required && <span className="text-red-500 ml-1">*</span>}
                           </label>
-                          
+
                           <div className="relative">
                             {field.type === 'select' ? (
                               <div className="relative">
                                 <select
-                                  {...register(field.name, { 
+                                  {...register(field.name, {
                                     required: field.required,
                                     onChange: (e) => updateProgress(field.name, e.target.value !== '')
                                   })}
@@ -357,9 +381,9 @@ export default function DynamicLegalForm({ noticeType, onSubmit, isSubmitting = 
                               </div>
                             ) : field.type === 'textarea' ? (
                               <textarea
-                                {...register(field.name, { 
+                                {...register(field.name, {
                                   required: field.required,
-                                  onChange: (e) => updateProgress(field.name, e.target.value !== '') 
+                                  onChange: (e) => updateProgress(field.name, e.target.value !== '')
                                 })}
                                 rows={3}
                                 className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none ${
@@ -391,7 +415,7 @@ export default function DynamicLegalForm({ noticeType, onSubmit, isSubmitting = 
                               <div className="relative">
                                 <input
                                   type={field.type}
-                                  {...register(field.name, { 
+                                  {...register(field.name, {
                                     required: field.required,
                                     onChange: (e) => updateProgress(field.name, e.target.value !== '')
                                   })}
@@ -407,18 +431,18 @@ export default function DynamicLegalForm({ noticeType, onSubmit, isSubmitting = 
                               </div>
                             )}
                           </div>
-                          
+
                           {errors[field.name] && (
                             <p className="mt-1 text-sm text-red-600">This field is required</p>
                           )}
-                          
+
                           {field.helpText && (
                             <p className="mt-1 text-xs text-gray-500">{field.helpText}</p>
                           )}
                         </div>
                       ))}
                     </div>
-                    
+
                     <div className="mt-6 flex justify-between">
                       <button
                         type="button"
@@ -430,7 +454,7 @@ export default function DynamicLegalForm({ noticeType, onSubmit, isSubmitting = 
                       >
                         Previous
                       </button>
-                      
+
                       {activeStep < config.sections.length - 1 ? (
                         <button
                           type="button"
@@ -500,9 +524,9 @@ export default function DynamicLegalForm({ noticeType, onSubmit, isSubmitting = 
               Back to Form
             </button>
           </div>
-          
-          <LegalNoticeGenerator noticeData={noticeData} noticeType={noticeType} />
-          
+
+          <LegalNoticeGenerator noticeData={noticeData} noticeType={String(noticeType)} />
+
           <div className="flex justify-center mt-10">
             <button
               onClick={() => setShowNotice(false)}
@@ -515,4 +539,4 @@ export default function DynamicLegalForm({ noticeType, onSubmit, isSubmitting = 
       )}
     </>
   );
-} 
+}
